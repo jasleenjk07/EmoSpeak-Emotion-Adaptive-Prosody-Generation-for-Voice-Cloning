@@ -25,7 +25,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TRAIN_CSV = PROJECT_ROOT / "data" / "metadata" / "train.csv"
 VALIDATION_CSV = PROJECT_ROOT / "data" / "metadata" / "validation.csv"
 CHECKPOINT_DIR = PROJECT_ROOT / "data" / "outputs" / "checkpoints"
-CHECKPOINT_PATH = CHECKPOINT_DIR / "emotion_cnn_best.pt"
+CHECKPOINT_PATH = CHECKPOINT_DIR / "emotion_cnn_specaugment_best.pt"
 
 BATCH_SIZE = 32
 MAX_EPOCHS = 50
@@ -106,21 +106,30 @@ def save_checkpoint(
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
 
     checkpoint = {
-        "epoch": epoch,
-        "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": optimizer.state_dict(),
-        "validation_macro_f1": validation_metrics["macro_f1"],
-        "validation_accuracy": validation_metrics["accuracy"],
-        "emotion_labels": EMOTION_LABELS,
-        "class_weights": class_weights.cpu(),
-        "config": {
-            "batch_size": BATCH_SIZE,
-            "learning_rate": LEARNING_RATE,
-            "weight_decay": WEIGHT_DECAY,
-            "max_epochs": MAX_EPOCHS,
-            "random_seed": RANDOM_SEED,
+    "epoch": epoch,
+    "model_state_dict": model.state_dict(),
+    "optimizer_state_dict": optimizer.state_dict(),
+    "validation_macro_f1": validation_metrics["macro_f1"],
+    "validation_accuracy": validation_metrics["accuracy"],
+    "emotion_labels": EMOTION_LABELS,
+    "class_weights": class_weights.cpu(),
+    "config": {
+        "batch_size": BATCH_SIZE,
+        "learning_rate": LEARNING_RATE,
+        "weight_decay": WEIGHT_DECAY,
+        "max_epochs": MAX_EPOCHS,
+        "random_seed": RANDOM_SEED,
+
+        "augmentation": {
+            "enabled": True,
+            "method": "SpecAugment",
+            "frequency_mask": 8,
+            "time_mask": 40,
+            "frequency_masks": 1,
+            "time_masks": 1,
         },
-    }
+    },
+}
 
     torch.save(checkpoint, CHECKPOINT_PATH)
 
@@ -150,9 +159,17 @@ def main() -> None:
 
     print(f"Training device: {device}")
 
-    # Load the complete training and validation datasets.
-    train_dataset = EmotionDataset(str(TRAIN_CSV))
-    validation_dataset = EmotionDataset(str(VALIDATION_CSV))
+    # Apply SpecAugment to training data only.
+    train_dataset = EmotionDataset(
+        TRAIN_CSV,
+        augment=True,
+    )
+
+    # Keep validation data unchanged.
+    validation_dataset = EmotionDataset(
+        VALIDATION_CSV,
+        augment=False,
+    )
 
     train_loader = DataLoader(
         train_dataset,
