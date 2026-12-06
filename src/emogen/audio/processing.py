@@ -2,7 +2,6 @@
 
 from math import gcd
 import re
-from turtle import down
 
 import numpy as np
 from scipy.signal import resample_poly
