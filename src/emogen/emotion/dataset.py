@@ -7,6 +7,7 @@ import torch
 from torch.utils.data import Dataset
 
 from emogen.emotion.features import extract_log_mel
+from emogen.emotion.augmentation import apply_spec_augment
 from emogen.emotion.labels import EMOTION_LABELS
 
 
@@ -31,10 +32,12 @@ class EmotionDataset(Dataset):
         self,
         csv_path: str | Path,
         verify_files: bool = True,
+        augment=False,
     ):
         """Initialise the dataset using a CSV manifest."""
 
         self.csv_path = Path(csv_path).expanduser()
+        self.augment = augment
 
         if not self.csv_path.is_absolute():
             self.csv_path = PROJECT_ROOT / self.csv_path
@@ -106,8 +109,11 @@ class EmotionDataset(Dataset):
         # Extract the Log-Mel Spectrogram from the audio file.
         features = extract_log_mel(audio_path)
 
-        # Add a channel dimension for the CNN.
-        # Shape changes from (64, 501) to (1, 64, 501).
+        # Apply SpecAugment only when enabled.
+        if self.augment:
+            features = apply_spec_augment(features)
+
+        # Add channel dimension.
         features = features.unsqueeze(0)
 
         # Convert the emotion name into its numerical class ID.
